@@ -35,10 +35,11 @@ jobs:
             --password "$SITE_PASSWORD" \
             --salt 1a45ad2da23c5a7bab2ce005f194da19 \
             --directory dist \
-            --template-title "Brookfield Wealth Solutions" \
-            --template-instructions "Enter the password to view the demo." \
-            --template-button "Open" \
-            --template-placeholder "Password"
+            --template password_page.html \
+            --template-error "Incorrect password. Please try again." \
+            --template-remember "Remember me on this device" \
+            --template-toggle-show "Show password" \
+            --template-toggle-hide "Hide password"
           test -s dist/index.html
           if [ -f CNAME ]; then cp CNAME dist/CNAME; fi
 
