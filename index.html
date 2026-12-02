@@ -37569,6 +37569,21 @@ if (typeof document !== 'undefined' && document.head && document.createElement) 
   document.head.appendChild(_bfUi);
 }
 
+
+/* ── One control height everywhere: buttons, selects and text fields; filter chips are one step smaller ── */
+if (typeof document !== 'undefined' && document.head && document.createElement) {
+  var _bfH = document.createElement('style'); _bfH.id = 'bf-control-height';
+  var _btn = ['.bfx-btn', '.sd-big', '.bfx-head .bfx-btn', '.bfx-tbl .bfx-btn', '.sd-tbl .bfx-btn', '.sd-body .bfx-btn', '.sd-ft .bfx-btn', '.sd-tn .bfx-btn', '.bfi-act .bfx-btn'].map(function(x){ return '#bf-root ' + x; }).concat(['#bf-modal .gt-pbtn', '#bf-modal .gt-gbtn']).join(',');
+  var _fld = ['#bf-root select:not([multiple])', '#bf-root .bfx-sel', '#bf-modal select:not([multiple])', '#bf-root input:not([type]),#bf-root input[type=text],#bf-root input[type=number],#bf-root input[type=date],#bf-root input[type=time],#bf-root input[type=email],#bf-root input[type=search],#bf-root input[type=tel]', '#bf-modal input:not([type]),#bf-modal input[type=text],#bf-modal input[type=number],#bf-modal input[type=date],#bf-modal input[type=time],#bf-modal input[type=email],#bf-modal input[type=tel]'].join(',');
+  _bfH.textContent = ':root{--bf-btn-h:36px;--bf-chip-h:32px}' +
+    _btn + '{box-sizing:border-box;height:var(--bf-btn-h)!important;min-height:var(--bf-btn-h)!important;padding:0 16px!important;font-size:13px!important;font-weight:600;line-height:1!important;display:inline-flex;align-items:center;justify-content:center;border-radius:9px!important;white-space:nowrap}' +
+    _fld + '{box-sizing:border-box;height:var(--bf-btn-h);padding-top:0!important;padding-bottom:0!important;line-height:normal}' +
+    '#bf-root .filter-chip{box-sizing:border-box;min-height:var(--bf-chip-h);display:inline-flex;align-items:center;padding:0 14px}' +
+    '#bf-root .bfx-seg button{min-height:30px;display:inline-flex;align-items:center}' +
+    '.bfx-sub{max-width:none!important}.bfx-head>div:first-child{flex:1 1 auto;min-width:0}';
+  document.head.appendChild(_bfH);
+}
+
 try { localStorage.removeItem('bf_bg'); } catch (e) {}
 try { setTimeout(function(){ document.body.classList.remove('bf-booting'); }, 2500); } catch (e) {}
 /* ── keep the same view after a refresh (per browser tab) ── */
