@@ -30349,7 +30349,7 @@ function bfSignals(c) {
    scoped data, shared UI helpers, dialogs, and the client record page.
    ═══════════════════════════════════════════════════════════════════════════ */
 var _bfv = { tier: 'agent', agent: 'a1', agency: 'ag1', page: 'dashboard',
-  f: { oTier: 'all', oStat: 'all', oSig: 'all', oAg: 'all', oAgent: 'all', oView: 'board', cq: '', cSt: 'all', pq: '', pLob: 'all', pSt: 'all', aK: 'all', sAg: 'all', sLob: 'all', sPer: '365', sBy: 'agency', sProd: 'all', bTab: 'clients', bFlt: 'all', oInsights: '0', cStg: 'all', cStall: '0', gRegion: 'all', gFlag: '0' },
+  f: { oTier: 'all', oStat: 'all', oSig: 'all', oAg: 'all', oAgent: 'all', oStale: '0', dAg: 'all', lAg: 'all', oView: 'board', cq: '', cSt: 'all', pq: '', pLob: 'all', pSt: 'all', aK: 'all', sAg: 'all', sLob: 'all', sPer: '365', sBy: 'agency', sProd: 'all', bTab: 'clients', bFlt: 'all', oInsights: '0', cStg: 'all', cStall: '0', gRegion: 'all', gFlag: '0' },
   agentDetail: null, agencyDetail: null,
   rec: { id: null, tab: 'signals', side: 'household' } };
 var BF_ICONS = {
@@ -30998,7 +30998,7 @@ function bfOppsTable(rows) {
       return '<tr class="click"><td class="bfo-cl" ' + bfOc('bfOpenClient', c.id, 'signals') + '><b>' + bfName(c) + '</b><div class="bfo-sub">' + bfEsc(sub) + '</div></td><td>' + bfTierBadge(c.score) + '</td>' +
         '<td class="bfo-why"><div class="bfo-chips">' + chips + '</div>' + fact + '</td>' +
         '<td class="r bfo-amt">' + bfMoneyK(bfOppAssets(o)) + '<div class="bfo-sub">data ' + c.score.complete + '%</div></td>' +
-        '<td class="bfo-st">' + bfOppStagePill(o) + '<div class="bfo-next">' + bfEsc(o.reason || o.next) + '</div></td>' +
+        '<td class="bfo-st">' + bfOppStagePill(o) + (bfOppStale(o) ? ' <span class="bfx-st risk">' + bfOppIdle(o) + ' days quiet</span>' : '') + '<div class="bfo-next">' + bfEsc(o.reason || o.next) + '</div></td>' +
         '<td class="bfo-act">' + bfOppActions(o) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -31527,7 +31527,7 @@ function bfExportOpps() {
 /* bfJump('opps', 'oStat=identified;oAg=ag1') jumps to a page with filters already set */
 function bfJump(page, spec) {
   var f = _bfv.f;
-  if (page === 'opps') { f.oTier = 'all'; f.oStat = 'all'; f.oSig = 'all'; f.oAg = 'all'; f.oAgent = 'all'; }
+  if (page === 'opps') { f.oTier = 'all'; f.oStat = 'all'; f.oSig = 'all'; f.oAg = 'all'; f.oAgent = 'all'; f.oStale = '0'; }
   if (page === 'book') { f.bTab = 'clients'; f.bFlt = 'all'; f.cq = ''; }
   if (page === 'sales') { f.sBy = 'agency'; }
   if (page === 'cases') { f.cStg = 'all'; f.cStall = '0'; }
@@ -36964,7 +36964,7 @@ function bfOppBoard(rows) {
     var cards = list.slice(0, 8).map(function(o){
       var c = BF.byId[o.client], sg = bfUniqSig(c.score.signals), tr = c.score.tier;
       var who = t !== 'agent' ? '<span class="bfb-who">' + bfAv(bfAgent(o.agent).name, 20) + bfEsc(bfAgent(o.agent).name.split(' ')[0]) + '</span>' : '<span class="bfb-who">' + bfEsc(o.next) + (o.sub && bfSubById(o.sub) ? ' ' + bfAv(bfSubById(o.sub).name, 18) : '') + '</span>';
-      var tag = i === 0 && BF_STAGE_LABEL[o.status] ? '<span class="bfb-notechip">' + bfEsc(BF_STAGE_LABEL[o.status]) + '</span>' : '';
+      var tag = (i === 0 && BF_STAGE_LABEL[o.status] ? '<span class="bfb-notechip">' + bfEsc(BF_STAGE_LABEL[o.status]) + '</span>' : '') + (bfOppStale(o) ? '<span class="bfx-st risk" title="No movement for ' + bfOppIdle(o) + ' days">' + bfOppIdle(o) + ' days quiet</span>' : '');
       var go = t === 'agent' ? '<button class="bfb-nx" title="Open in Sales Desk" onclick="event.stopPropagation();bfSdStart(\'' + c.id + '\')">&rsaquo;</button>' : '';
       return '<div class="bfb-card" ' + bfOc('bfOpenClient', c.id, 'signals') + '><div class="bfb-top"><span class="bfb-nm">' + bfName(c) + '</span><span class="bfb-tier t' + tr + '" title="' + BF_TIER_NAME[tr] + '">' + BF_TIER_NAME[tr] + '</span></div>' +
         (t === 'bws' ? '<div class="bfb-sub">' + bfEsc(bfAgency(c.agency).name) + '</div>' : '') +
@@ -37123,6 +37123,442 @@ if (typeof document !== 'undefined' && document.head && document.createElement) 
 
 /* ── consistent buttons, tables and focus states across every module ── */
 try { if (typeof document !== 'undefined' && document.head) { var _bfPol = document.createElement('style'); _bfPol.id = 'bf-polish'; _bfPol.textContent = '.bfx-tbl td,.bfx-tbl th{overflow-wrap:normal;word-break:normal}.bfx-tbl td{min-width:60px}.bfx-head .bfx-btn{padding:9px 18px;font-size:13px;font-weight:600;border-radius:10px;min-height:38px}.bfx-tbl .bfx-btn{padding:6px 13px;font-size:12px;border-radius:8px;min-height:30px}.bfx-btn{transition:box-shadow .15s,border-color .15s,background .15s}.bfx-btn:hover:not(:disabled){border-color:#c9c3b3;box-shadow:0 1px 3px rgba(0,0,0,.08)}.bfx-btn:disabled{opacity:.5;cursor:not-allowed}#bf-root button:focus-visible,#bf-root select:focus-visible,#bf-root input:focus-visible{outline:2px solid var(--teal2);outline-offset:2px}'; document.head.appendChild(_bfPol); } } catch (e) {}
+
+/* ── Stale opportunities: no movement for 30 days ── */
+var BF_STALE_DAYS = 30;
+function bfOppIdle(o) { return Math.max(0, Math.round((BF_T - (o.updated || o.found)) / BF_DAY)); }
+function bfOppStale(o) { return bfOppOpen(o) && !(o.review && o.review.status === 'pending') && bfOppIdle(o) >= BF_STALE_DAYS; }
+(function() {
+  BF_AGENCIES.forEach(function(g) {
+    var pool = BF.opps.filter(function(o){ return o.agency === g.id && bfOppOpen(o) && !o.review && (o.status === 'contacted' || o.status === 'reviewed' || o.status === 'appointment'); }), k = 0;
+    pool.forEach(function(o, i) {
+      if (i % 5 !== 0 || k >= 4) return;
+      o.updated = BF_T - (31 + (k * 7 + i) % 24) * BF_DAY; if (o.found > o.updated) o.found = o.updated - 5 * BF_DAY; k++;
+    });
+  });
+})();
+var _bfOppsFilteredStale = bfOppsFiltered;
+bfOppsFiltered = function() { var rows = _bfOppsFilteredStale(); return _bfv.f.oStale === '1' ? rows.filter(bfOppStale).sort(function(a, b){ return bfOppIdle(b) - bfOppIdle(a); }) : rows; };
+function bfStaleGo() { bfJump('opps', 'oStale=1'); }
+function bfStaleAlert(S) {
+  var list = S.opps.filter(bfOppStale).sort(function(a, b){ return bfOppIdle(b) - bfOppIdle(a); });
+  if (!list.length) return '';
+  var top = list.slice(0, 3).map(function(o){ return bfEsc(bfName(BF.byId[o.client])) + ' (' + bfOppIdle(o) + ' days)'; }).join(', ');
+  return '<div class="bfx-card bfst-alert" style="border-left:4px solid #c8794a;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:16px"><div><h3 style="margin:0 0 4px">' + list.length + ' ' + (list.length === 1 ? 'opportunity has' : 'opportunities have') + ' not moved in ' + BF_STALE_DAYS + ' days</h3><div style="font-size:12.5px;color:var(--g600)">Longest quiet: ' + top + '. Follow up, reassign, or close them out so nothing sits unnoticed.</div></div><button class="bfx-btn pri" ' + bfOc('bfStaleGo') + '>Review quiet opportunities</button></div>';
+}
+var _bfOppsPageStale = bfOppsPage;
+bfOppsPage = function() {
+  var h = _bfOppsPageStale(), S = bfScope(), n = S.opps.filter(bfOppStale).length, on = _bfv.f.oStale === '1';
+  var chips = '<div class="bfo-bar" style="margin:0 0 10px"><div class="bfo-f"><span>Activity</span>' + bfFilterChips('oStale', [['0', 'All'], ['1', 'Quiet ' + BF_STALE_DAYS + '+ days (' + n + ')']], on ? '1' : '0') + '</div></div>';
+  return h.replace('<div class="bfb-totals">', chips + '<div class="bfb-totals">');
+};
+['agent', 'agency', 'bws'].forEach(function(t) {
+  var prev = BF_PAGES[t + ':dashboard'];
+  if (!prev) return;
+  BF_PAGES[t + ':dashboard'] = function() {
+    var h = prev(), a = t === 'bws' ? '' : bfStaleAlert(bfScope());
+    return a ? h.replace('<!--bf-head-end-->', '<!--bf-head-end-->' + a) : h;
+  };
+});
+
+
+/* ── Agent-level drop-off: where each agent loses applications across the sales stages ── */
+function bfDropRows(agents, opps) {
+  return agents.map(function(a) {
+    var mine = opps.filter(function(o){ return o.agent === a.id; }), fn = bfFunnel(mine).map(function(x){ return x.n; });
+    var worst = null;
+    for (var i = 1; i < fn.length; i++) {
+      var prev = fn[i - 1], lost = prev - fn[i], rate = prev ? lost / prev : 0;
+      if (prev >= 3 && lost > 0 && (!worst || rate > worst.rate)) worst = { i: i, rate: rate, lost: lost, prev: prev };
+    }
+    return { a: a, fn: fn, worst: worst, total: fn[0] || 0 };
+  }).filter(function(r){ return r.total > 0; }).sort(function(x, y){ return (y.worst ? y.worst.rate : 0) - (x.worst ? x.worst.rate : 0); });
+}
+function bfDropoffBody() {
+  var S = bfScope(), f = _bfv.f, t = _bfv.tier, agents = S.agents, opps = S.opps;
+  if (t === 'bws' && f.dAg && f.dAg !== 'all') { agents = agents.filter(function(a){ return a.ag === f.dAg; }); }
+  var rows = bfDropRows(agents, opps), all = bfFunnel(opps).map(function(x){ return x.n; }), net = [];
+  for (var i = 1; i < all.length; i++) net.push({ i: i, lost: all[i - 1] - all[i], rate: all[i - 1] ? (all[i - 1] - all[i]) / all[i - 1] : 0 });
+  var top = net.slice().sort(function(x, y){ return y.rate - x.rate; })[0];
+  var sel = t === 'bws' ? '<select class="bfx-sel" onchange="bfSetF(\'dAg\',this.value)" aria-label="Agency"><option value="all">All agencies</option>' + BF_AGENCIES.map(function(g){ return '<option value="' + g.id + '"' + (f.dAg === g.id ? ' selected' : '') + '>' + g.name + '</option>'; }).join('') + '</select>' : '';
+  var head = '<div class="bfx-card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h3 style="margin:0 0 4px">Where applications drop off</h3><div style="font-size:12.5px;color:var(--g600)">' + (top ? 'Across ' + (t === 'bws' ? 'the network' : 'your agency') + ', the biggest loss is between <b>' + BF_SD_COLN[top.i - 1] + '</b> and <b>' + BF_SD_COLN[top.i] + '</b> (' + Math.round(top.rate * 100) + '% do not move on).' : 'Not enough activity yet.') + '</div></div>' + sel + '</div></div>';
+  var th = BF_SD_COLN.map(function(n){ return '<th class="r">' + n + '</th>'; }).join('');
+  var body = rows.slice(0, 30).map(function(r) {
+    var cells = r.fn.map(function(n, i) {
+      var hot = r.worst && r.worst.i === i, pct = i && r.fn[i - 1] ? Math.round(n / r.fn[i - 1] * 100) : null;
+      return '<td class="r"' + (hot ? ' style="background:rgba(200,121,74,.16);font-weight:600"' : '') + '>' + n + (pct != null ? '<div style="font-size:10.5px;color:var(--g500)">' + pct + '% kept</div>' : '') + '</td>';
+    }).join('');
+    var tip = r.worst ? 'Loses ' + Math.round(r.worst.rate * 100) + '% at ' + BF_SD_COLN[r.worst.i - 1] + ' to ' + BF_SD_COLN[r.worst.i] : 'No clear drop';
+    return '<tr><td><b>' + bfEsc(r.a.name) + '</b><div class="bfo-sub">' + r.total + ' opportunities</div></td>' + cells + '<td style="font-size:12px">' + tip + '</td></tr>';
+  }).join('');
+  var tbl = rows.length ? '<div class="bfx-card"><div style="overflow-x:auto"><table class="bfx-tbl"><thead><tr><th>Agent</th>' + th + '<th>Coaching focus</th></tr></thead><tbody>' + body + '</tbody></table></div><div style="font-size:11.5px;color:var(--g500);margin-top:10px">Each number is how many of the agent\'s opportunities reached that stage. The shaded cell is where the agent loses the largest share, shown only when at least three opportunities reached the stage before it.' + (rows.length > 30 ? ' Showing 30 of ' + rows.length + ' agents.' : '') + '</div></div>' : '<div class="bfx-card"><div class="bfx-note">No agent activity to show yet.</div></div>';
+  return head + tbl;
+}
+(function() {
+  var tabsPrev = bfTabs;
+  bfTabs = function(key, tabs, cur) {
+    if (key === 'rTab' && _bfv.tier !== 'agent') {
+      tabs = tabs.filter(function(x){ return x[0] !== 'dropoff' && x[0] !== 'risk'; });
+      if (_bfv.tier === 'bws') tabs = tabs.concat([['risk', 'Revenue at Risk']]);
+      tabs = tabs.concat([['dropoff', 'Agent Drop-Off']]);
+    }
+    return tabsPrev(key, tabs, cur);
+  };
+  ['agency', 'bws'].forEach(function(t) {
+    var prev = BF_PAGES[t + ':reports'];
+    BF_PAGES[t + ':reports'] = function() {
+      if (_bfv.f.rTab !== 'dropoff') return prev();
+      var tabs = t === 'bws' ? [['overview', 'Overview'], ['score', 'Pilot Scorecard'], ['funnel', 'Funnel and Leakage'], ['quality', 'Data Quality'], ['audit', 'Audit Trail'], ['scan', 'Book Scan']] : BF_RTABS.agency;
+      return bfHead('Reports', 'Where each agent loses applications across the sales stages, so coaching can be targeted.') + bfTabs('rTab', tabs, 'dropoff') + bfDropoffBody();
+    };
+  });
+})();
+
+
+/* ── Rate freshness: when rates, caps and commissions last came from Annuity Rate Watch ── */
+var BF_FRESH = { rates: 'today at 6:00 AM', caps: 'today at 6:00 AM', comm: null };
+function bfFreshStamp(what) {
+  var parts = [];
+  if (what.indexOf('rates') > -1) parts.push('Rates <b>' + BF_FRESH.rates + '</b>');
+  if (what.indexOf('caps') > -1) parts.push('Caps <b>' + BF_FRESH.caps + '</b>');
+  if (what.indexOf('comm') > -1) parts.push('Commissions <b>' + bfDate(BF_T - 2 * BF_DAY) + '</b>');
+  return '<div class="bffr" title="Rates and caps refresh from Annuity Rate Watch each morning. Commission schedules refresh when a carrier publishes a change."><i></i><span>Updated from Annuity Rate Watch: ' + parts.join(' &middot; ') + '</span></div>';
+}
+if (typeof document !== 'undefined' && document.head && document.createElement) {
+  var _bfFrSt = document.createElement('style');
+  _bfFrSt.textContent = '.bffr{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--g600);background:#eaf4ee;border:1px solid #cfe5d8;border-radius:999px;padding:4px 12px;margin:0 0 10px}.bffr i{width:7px;height:7px;border-radius:50%;background:#1d9e75;flex:none}.bffr b{font-weight:600;color:var(--ink,#241d14)}';
+  document.head.appendChild(_bfFrSt);
+}
+(function() {
+  var s1 = bfSdStep1;
+  bfSdStep1 = function(cs, c) { var h = s1(cs, c); return h.replace('<div class="bfx-card" id="sd-s-shelf">', '<div class="bfx-card" id="sd-s-shelf">' + bfFreshStamp('rates caps comm')); };
+  var s2 = bfSdStep2;
+  bfSdStep2 = function(cs, c) { var h = s2(cs, c); return /Choose a product on the Quote step/.test(h) ? h : bfFreshStamp('rates caps') + h; };
+  var ad = bfSdAdminView;
+  bfSdAdminView = function() { var h = ad(); return h.replace('<table class="bfx-tbl sd-tbl"><thead><tr><th>Product</th><th>Type</th><th>Rate</th>', bfFreshStamp('rates caps comm') + '<table class="bfx-tbl sd-tbl"><thead><tr><th>Product</th><th>Type</th><th>Rate</th>'); };
+  var pe = bfProductsEditable;
+  bfProductsEditable = function() { var h = pe(); return h.replace('</div><table class="bfx-tbl"><thead><tr><th>Product</th><th>Type</th><th>Minimum</th>', '</div>' + bfFreshStamp('rates caps comm') + '<table class="bfx-tbl"><thead><tr><th>Product</th><th>Type</th><th>Minimum</th>'); };
+})();
+
+
+/* ── Licensing, appointments and training: read-only, from Brookfield's admin system ── */
+var BF_ADMIN_SYNC = 'today at 6:00 AM';
+function bfAdminLic(a) {
+  var l = bfLic(a), h = bfHash(a.id + 'adm'), st = [];
+  for (var i = 0; st.length < 3 && i < 12; i++) { var x = BF_STATES[(h + i * 3) % BF_STATES.length]; if (st.indexOf(x) < 0) st.push(x); }
+  var carriers = ['American Equity', 'American National'].map(function(c, i){ return { c: c, pending: l.appt > 0 && i === 0 }; });
+  var ce = 8 + h % 15, due = h % 5 === 0 ? 20 + h % 40 : 0;
+  return { states: st.sort(), lic: l.lic, eo: l.eo, carriers: carriers, ce: ce, ceReq: 24, suit: due ? 'Due in ' + due + ' days' : 'Complete', suitBad: !!due };
+}
+function bfRoPill(txt, kind) { return '<span class="bfx-st ' + (kind || 'submitted') + '">' + txt + '</span>'; }
+function bfAdminBanner() {
+  return '<div class="bfx-card" style="display:flex;gap:12px;align-items:center;border-left:4px solid #1d9e75"><div style="flex:1"><h3 style="margin:0 0 4px">Licensing and training</h3><div style="font-size:12.5px;color:var(--g600)">This information comes from Brookfield\'s admin system and is read only here. Agents do not enter it. It last synced ' + BF_ADMIN_SYNC + '. To correct something, contact Brookfield compliance.</div></div><span class="bfx-st new" title="Cannot be edited in this view">Read only</span></div>';
+}
+function bfAdminTable(agents, showAgency) {
+  var rows = agents.map(function(a) {
+    var d = bfAdminLic(a), g = bfAgency(a.ag);
+    var lic = d.lic <= 60 ? bfRoPill('Renews in ' + d.lic + ' days', d.lic <= 30 ? 'risk' : 'new') : bfRoPill('Active');
+    var eo = d.eo <= 60 ? bfRoPill('Renews in ' + d.eo + ' days', d.eo <= 30 ? 'risk' : 'new') : bfRoPill('Active');
+    var ap = d.carriers.map(function(x){ return '<div style="white-space:nowrap">' + bfEsc(x.c) + ' ' + bfRoPill(x.pending ? 'Pending' : 'Active', x.pending ? 'new' : 'submitted') + '</div>'; }).join('');
+    var tr = '<div>Annuity suitability ' + bfRoPill(d.suit, d.suitBad ? 'new' : 'submitted') + '</div><div style="font-size:11.5px;color:var(--g500);margin-top:3px">CE credits ' + d.ce + ' of ' + d.ceReq + '</div>';
+    return '<tr><td><b>' + bfEsc(a.name) + '</b>' + (showAgency ? '<div class="bfo-sub">' + bfEsc(g.name) + '</div>' : '') + '</td><td>' + d.states.join(', ') + '<div style="margin-top:3px">' + lic + '</div></td><td>' + eo + '</td><td>' + ap + '</td><td>' + tr + '</td></tr>';
+  }).join('');
+  return '<div class="bfx-card"><div style="overflow-x:auto"><table class="bfx-tbl"><thead><tr><th>Agent</th><th>State licenses</th><th>E&amp;O coverage</th><th>Carrier appointments</th><th>Training</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+}
+function bfLicenseTab() {
+  var S = bfScope(), t = _bfv.tier, agents = S.agents, pick = '';
+  if (t === 'bws') { var f = _bfv.f; if (f.lAg && f.lAg !== 'all') agents = agents.filter(function(a){ return a.ag === f.lAg; }); pick = '<div style="margin:0 0 10px"><select class="bfx-sel" onchange="bfSetF(\'lAg\',this.value)" aria-label="Agency"><option value="all">All agencies</option>' + BF_AGENCIES.map(function(g){ return '<option value="' + g.id + '"' + (f.lAg === g.id ? ' selected' : '') + '>' + g.name + '</option>'; }).join('') + '</select></div>'; }
+  return bfAdminBanner() + '<div style="height:12px"></div>' + pick + bfAdminTable(agents, t !== 'agent');
+}
+(function() {
+  var tp = bfTabs;
+  bfTabs = function(key, tabs, cur) {
+    if (key === 'stTab' && !tabs.some(function(x){ return x[0] === 'lic'; })) tabs = tabs.concat([['lic', 'Licensing and Training']]);
+    return tp(key, tabs, cur);
+  };
+  ['agent', 'agency', 'bws'].forEach(function(t) {
+    var prev = BF_PAGES[t + ':settings'];
+    BF_PAGES[t + ':settings'] = function() {
+      if (_bfv.f.stTab !== 'lic') return prev();
+      return bfHead('Settings and Permissions', t === 'agent' ? 'What you can see and do in Goals.com, plus your licensing and training.' : 'What your team can see and do, plus licensing and training.') + bfTabs('stTab', t === 'bws' ? [['overview', 'Overview'], ['access', 'Agency Access'], ['marketing', 'Marketing Controls']] : (t === 'agency' ? [['agents', 'Agent Access'], ['mine', 'Your Access'], ['marketing', 'Marketing Controls']] : [['access', 'Your Access'], ['marketing', 'Marketing Controls']]), 'lic') + bfLicenseTab();
+    };
+  });
+  var lc = bfLicCard;
+  bfLicCard = function(agents) { return lc(agents).replace('Due in the next 60 days, or pending.', 'Due in the next 60 days, or pending. From Brookfield\'s admin system, read only.'); };
+})();
+
+
+/* ── Firelight hand-off: Start application opens Brookfield's existing Firelight, and its status shows back in the case ── */
+var BF_FL_STEPS = ['Not started', 'Started', 'In progress', 'Signed', 'Submitted'];
+function bfFlStatus(cs) { return cs.fl ? cs.fl.status : (cs.submitted ? 'Submitted' : 'Not started'); }
+function bfFlPill(st) { return '<span class="sd-pill ' + (st === 'Submitted' || st === 'Signed' ? 'good' : '') + '">' + st + '</span>'; }
+function bfFlStart(id) {
+  var cs = bfSdCase(id), p = cs && bfSdProd(cs.q.sel), c = cs && BF.byId[cs.client]; if (!cs || !p || !bfSdEdit()) return;
+  bfModal('Open Firelight', '<div style="font-size:13px;line-height:1.7">Firelight opens in a new window with this application ready to go. These details carry over:</div><div class="bfx-card" style="margin-top:10px;box-shadow:none"><div class="bfov-r"><span>Client</span><b>' + bfEsc(bfName(c)) + '</b></div><div class="bfov-r"><span>Product</span><b>' + bfEsc(p.name) + ' (' + bfEsc(p.car) + ')</b></div><div class="bfov-r"><span>Premium</span><b>' + bfMoney(cs.i.premium || cs.n.amount) + '</b></div><div class="bfov-r"><span>Agent</span><b>' + bfEsc(bfAgent(cs.agent).name) + '</b></div></div><div style="font-size:12px;color:var(--g500);margin-top:8px">When you finish in Firelight, the status shows back on this case. You do not need to enter it again.</div>', 'Open Firelight', "bfFlStartDo('" + id + "')");
+}
+function bfFlStartDo(id) {
+  var cs = bfSdCase(id); if (!cs) return;
+  cs.fl = { status: 'Started', ref: 'FL-' + (410000 + bfHash(cs.id + 'fl') % 90000), at: bfSdNow() };
+  bfSdLog(cs, 'Application started in Firelight (' + cs.fl.ref + ').');
+  bfModalClose(); showToast('Firelight opened. Status will show here'); bfRender();
+}
+function bfFlSim(id) {
+  var cs = bfSdCase(id); if (!cs || !cs.fl) return;
+  var i = BF_FL_STEPS.indexOf(cs.fl.status); if (i >= BF_FL_STEPS.length - 1) { showToast('Firelight already shows Submitted'); return; }
+  cs.fl.status = BF_FL_STEPS[i + 1]; cs.fl.at = bfSdNow();
+  bfSdLog(cs, 'Firelight status changed to ' + cs.fl.status + '.'); cs.updated = bfSdNow(); showToast('Firelight: ' + cs.fl.status); bfRender();
+}
+function bfFlCard(cs) {
+  var st = bfFlStatus(cs), i = BF_FL_STEPS.indexOf(st), edit = bfSdEdit(), ref = cs.fl ? ' &middot; ' + cs.fl.ref : '';
+  var dots = '<div class="bfg-steps" style="margin-top:10px">' + BF_FL_STEPS.map(function(x, k){ return '<i class="' + (k < i ? 'd' : (k === i ? 'c' : '')) + '" title="' + x + '"></i>'; }).join('') + '</div>';
+  var btn = !edit ? '' : (st === 'Not started' ? '<button class="bfx-btn pri sd-big" onclick="bfFlStart(\'' + cs.id + '\')">Start application in Firelight</button>' : '<button class="bfx-btn sd-big" onclick="showToast(\'Opening Firelight in a new window\')">Open in Firelight</button><button class="bfx-btn" title="Demo only: moves the status forward the way Firelight would" onclick="bfFlSim(\'' + cs.id + '\')">Simulate Firelight update</button>');
+  return '<div class="bfx-card" id="sd-s-fl"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap"><div><h3 style="margin:0">Application in Firelight</h3><div class="sd-sub" style="margin-top:4px">Applications are completed in Brookfield\'s existing Firelight. Client, product and premium carry over, and the status comes back here' + ref + '.</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + bfFlPill(st) + btn + '</div></div>' + dots + '<div style="font-size:11.5px;color:var(--g500);margin-top:4px">' + BF_FL_STEPS.join(' &rsaquo; ') + '</div></div>';
+}
+(function() {
+  var s3 = bfSdStep3;
+  bfSdStep3 = function(cs, c) { var h = s3(cs, c); return /Choose a product on the Quote step/.test(h) ? h : bfFlCard(cs) + h; };
+  var ch = bfSdCaseHtml;
+  bfSdCaseHtml = function(cs) { var h = ch(cs); return h.replace('<div><span>Status</span>', '<div><span>Firelight</span><b>' + bfFlPill(bfFlStatus(cs)) + '</b></div><div><span>Status</span>'); };
+  var ct = bfSdCasesTable;
+  bfSdCasesTable = function(list) {
+    var h = ct(list); if (h.indexOf('<table') < 0) return h;
+    var parts = h.split('<tr>');
+    parts[1] = parts[1].replace('<th>Status</th>', '<th>Status</th><th>Firelight</th>');
+    for (var i = 2; i < parts.length; i++) {
+      var m = parts[i].match(/^<td><b>([^<]+)<\/b>/), cs = m && bfSdCase(m[1]); if (!cs) continue;
+      var k = parts[i].indexOf('<td><span class="sd-pill '), e = parts[i].indexOf('</span></td>', k);
+      if (k > -1 && e > -1) parts[i] = parts[i].slice(0, e + 12) + '<td>' + bfFlPill(bfFlStatus(cs)) + '</td>' + parts[i].slice(e + 12);
+    }
+    return parts.join('<tr>');
+  };
+})();
+
+
+/* ── Sales collateral in the pipeline: suggested material for each stage ── */
+var BF_COLL = [
+  [['c0a', 'Annuities at a glance', 'Client guide'], ['c0b', 'How guaranteed income works', 'One-pager'], ['c0c', 'Questions to ask before you buy an annuity', 'Checklist']],
+  [['c1a', 'MYGA or CD: how they compare', 'One-pager'], ['c1b', 'Fixed indexed annuity basics', 'Brochure'], ['c1c', 'Carrier product brochure for the products quoted', 'Brochure']],
+  [['c2a', 'How to read your illustration', 'Client guide'], ['c2b', 'Guaranteed and projected values explained', 'One-pager']],
+  [['c3a', 'What to expect after you apply', 'Timeline'], ['c3b', 'Surrender charges and the free-look period', 'Disclosure summary']],
+  [['c4a', 'Your application is with the carrier: what happens next', 'One-pager']],
+  [['c5a', 'Your contract: what to review first', 'Checklist'], ['c5b', 'The free-look period, in plain words', 'One-pager']],
+  [['c6a', 'Your annual review checklist', 'Checklist'], ['c6b', 'Using your income rider', 'Client guide'], ['c6c', 'Share with a friend or family member', 'Referral card']]
+];
+function bfCollFor(o) { var k = bfOppCol(o); return k < 0 ? [] : (BF_COLL[k] || []); }
+function bfCollItem(id) { var r = null; BF_COLL.forEach(function(g){ g.forEach(function(x){ if (x[0] === id) r = x; }); }); return r; }
+function bfCollCard(o, isAgent) {
+  if (!o || !bfOppOpen(o) && o.status !== 'issued') return '';
+  var list = bfCollFor(o), k = bfOppCol(o); if (!list.length) return '';
+  var done = o.shared || {};
+  var rows = list.map(function(x) {
+    var when = done[x[0]];
+    return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--g100)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">' + bfEsc(x[1]) + '</div><div style="font-size:11.5px;color:var(--g500)">' + x[2] + ' &middot; Approved by Brookfield Compliance' + (when ? ' &middot; Shared ' + bfDate(when) : '') + '</div></div>' + (isAgent ? '<button class="bfx-btn' + (when ? '' : ' pri') + '" ' + bfOc('bfCollAsk', o.id, x[0]) + '>' + (when ? 'Share again' : 'Share') + '</button>' : '') + '</div>';
+  }).join('');
+  return '<div class="bfov-c" style="margin-bottom:14px"><h4>Suggested material for ' + bfEsc(BF_SD_COLN[k]) + '</h4><div style="font-size:12.5px;color:var(--g600);margin-bottom:4px">Brochures and sales material that fit this stage, so the right piece goes out at the right time.</div>' + rows + '</div>';
+}
+function bfCollAsk(oid, id) {
+  var o = bfOppById(oid), it = bfCollItem(id); if (!o || !it) return; var c = BF.byId[o.client];
+  if (c.consent && c.consent.email === false) { showToast(bfName(c) + ' has not agreed to receive email'); return; }
+  bfModal('Share sales material', '<div class="bfx-note" style="margin:0 0 10px">To ' + bfEsc(c.name) + ' (' + bfEsc(c.email) + ')</div><div class="bfx-card" style="box-shadow:none"><b>' + bfEsc(it[1]) + '</b><div style="font-size:12px;color:var(--g500);margin-top:2px">' + it[2] + ' &middot; Approved by Brookfield Compliance</div></div><div style="font-size:11px;color:var(--g500);margin-top:8px">' + bfEsc(BF_RULES.disclosure) + '</div>', bfQuiet() ? 'Queue email' : 'Send email', "bfCollDo('" + oid + "','" + id + "')");
+}
+function bfCollDo(oid, id) {
+  var o = bfOppById(oid), it = bfCollItem(id); if (!o || !it) return; var c = BF.byId[o.client], q = bfQuiet();
+  bfModalClose(); BF_RULES.emails++; o.shared = o.shared || {}; o.shared[id] = BF_T;
+  bfLog(c.id, 'Email', (q ? 'Queued for ' + bfClock(BF_RULES.quietTo) + ': ' : 'Sent: ') + 'sales material "' + it[1] + '" (' + it[2].toLowerCase() + ', approved).');
+  bfAudit(q ? 'Email queued' : 'Email', c.id, (q ? 'Queued' : 'Sent') + ' approved sales material "' + it[1] + '".', oid);
+  showToast(q ? 'Queued until ' + bfClock(BF_RULES.quietTo) : 'Material sent'); bfRender();
+}
+(function() {
+  var at = bfAnnuityTab;
+  bfAnnuityTab = function(c, sc, o, canSee, isAgent, prev) {
+    var h = at(c, sc, o, canSee, isAgent, prev); if (!o || !canSee) return h;
+    var mk = '<em>Updated ' + bfDate(o.updated) + '</em></div></div>', i = h.indexOf(mk);
+    return i < 0 ? h : h.slice(0, i + mk.length) + bfCollCard(o, isAgent) + h.slice(i + mk.length);
+  };
+})();
+
+
+/* ── Quote step: say plainly when nothing on the shelf can be sold to this client ── */
+(function() {
+  var q1 = bfSdStep1;
+  bfSdStep1 = function(cs, c) {
+    var h = q1(cs, c), ok = BF_SD_PRODUCTS.filter(function(p){ return !bfSdElig(p, c, cs.n).length; });
+    if (ok.length) return h;
+    var stateOff = BF_SD_PRODUCTS.every(function(p){ return p.off.indexOf(cs.n.state) >= 0; });
+    var msg = stateOff ? 'No Brookfield product is available in ' + bfEsc(cs.n.state) + '. This household cannot be quoted here. If the client\'s legal state is different, correct it on the Pre-Sale step.' : 'None of the products on the shelf fit this client\'s premium or age. Review the amount on the Pre-Sale step.';
+    return '<div class="sd-warn" style="margin-bottom:12px"><b>Nothing to select.</b> ' + msg + '</div>' + h;
+  };
+})();
+
+
+/* ── Custom triggers: Brookfield builds its own triggers from household data ── */
+var BF_CUSTOM = [];
+var BF_CUS_FIELDS = [
+  { k: 'age', n: 'Age', t: 'num' },
+  { k: 'yrsRet', n: 'Years to planned retirement', t: 'num' },
+  { k: 'investable', n: 'Investable assets ($)', t: 'num', money: true },
+  { k: 'cash', n: 'Cash held ($)', t: 'num', money: true },
+  { k: 'risk', n: 'Risk preference', t: 'sel', opts: ['Conservative', 'Moderate', 'Growth'] },
+  { k: 'objective', n: 'Stated objective', t: 'sel', opts: ['Guaranteed income', 'Principal protection', 'Growth', 'Legacy planning'] },
+  { k: 'state', n: 'State of residence', t: 'sel', opts: 'states' },
+  { k: 'hasAnn', n: 'Owns an annuity', t: 'sel', opts: ['Yes', 'No'] },
+  { k: 'cdDays', n: 'Days until the next CD matures', t: 'num' },
+  { k: 'surDays', n: 'Days until a surrender period ends', t: 'num' },
+  { k: 'annRate', n: 'Lowest rate credited on an annuity (%)', t: 'num' }
+];
+var BF_CUS_OPS = { num: [['>=', 'is at least'], ['<=', 'is at most'], ['==', 'is exactly']], sel: [['is', 'is'], ['not', 'is not']] };
+function bfCusField(k) { return BF_CUS_FIELDS.filter(function(f){ return f.k === k; })[0]; }
+function bfCusOpts(f) { return f.opts === 'states' ? BF_STATES : f.opts; }
+function bfCusVal(c, k, pols) {
+  var yr = new Date().getFullYear(), v = null;
+  if (k === 'age') return c.age == null ? null : c.age;
+  if (k === 'yrsRet') return c.retireYear ? c.retireYear - yr : null;
+  if (k === 'investable') return c.investable == null ? null : c.investable;
+  if (k === 'cash') return c.cash == null ? null : c.cash;
+  if (k === 'risk') return c.risk || null;
+  if (k === 'objective') return c.objective || null;
+  if (k === 'state') return c.state || ((bfAgency(c.agency).city || '').split(', ')[1] || null);
+  if (k === 'hasAnn') return pols.some(function(p){ return p.lob === 'Annuity' && p.status !== 'Lapsed'; }) ? 'Yes' : 'No';
+  if (k === 'cdDays') { (c.cds || []).forEach(function(cd){ var d = bfDaysFrom(cd.matures); if (d >= 0 && (v == null || d < v)) v = d; }); return v; }
+  if (k === 'surDays') { pols.forEach(function(p){ if (p.lob === 'Annuity' && p.surrenderEnds) { var d = Math.round(bfDaysFrom(p.surrenderEnds)); if (d >= 0 && (v == null || d < v)) v = d; } }); return v; }
+  if (k === 'annRate') { pols.forEach(function(p){ if (p.lob === 'Annuity' && p.status === 'Active' && p.rate != null && (v == null || p.rate < v)) v = p.rate; }); return v; }
+  return null;
+}
+function bfCusTest(cd, v) {
+  if (v == null || v === '') return false;
+  var f = bfCusField(cd.f); if (!f) return false;
+  if (f.t === 'num') { var n = parseFloat(cd.v); if (isNaN(n)) return false; return cd.o === '>=' ? v >= n : (cd.o === '<=' ? v <= n : v === n); }
+  var eq = String(v).toLowerCase() === String(cd.v).toLowerCase(); return cd.o === 'not' ? !eq : eq;
+}
+function bfCusShow(f, v) { return v == null ? '' : (f.money ? bfMoney(v) : String(v)); }
+function bfCusDesc(t) {
+  return t.conds.map(function(cd) {
+    var f = bfCusField(cd.f), o = BF_CUS_OPS[f.t].filter(function(x){ return x[0] === cd.o; })[0];
+    return f.n.replace(' ($)', '').replace(' (%)', '') + ' ' + (o ? o[1] : cd.o) + ' ' + (f.t === 'num' && f.money ? bfMoney(parseFloat(cd.v)) : cd.v);
+  }).join(t.match === 'any' ? ', or ' : ', and ');
+}
+function bfCusMatch(t, c, pols) {
+  var hits = t.conds.map(function(cd){ return bfCusTest(cd, bfCusVal(c, cd.f, pols)); });
+  var ok = t.match === 'any' ? hits.some(Boolean) : hits.every(Boolean); if (!ok) return null;
+  var bits = t.conds.filter(function(cd, i){ return hits[i]; }).map(function(cd) { var f = bfCusField(cd.f); return f.n.replace(' ($)', '').replace(' (%)', '') + ' ' + bfCusShow(f, bfCusVal(c, cd.f, pols)); });
+  return t.n + ': ' + bits.join('; ') + '.';
+}
+(function() {
+  var sg0 = bfSignals;
+  bfSignals = function(c) {
+    var r = sg0(c); if (!BF_CUSTOM.length) return r;
+    var R = BF_RULES, pols = bfClientPolicies(c.id), added = false;
+    BF_CUSTOM.forEach(function(t) {
+      if (!t.on) return; var m = bfCusMatch(t, c, pols);
+      if (m) { r.signals.push({ type: t.k, pts: t.pts, assets: Math.round((c.investable || 0) * t.pct / 100 / 1000) * 1000, fact: m }); added = true; }
+    });
+    if (!added) return r;
+    var out = r.signals, score = out.reduce(function(a, x){ return a + x.pts; }, 0);
+    if (c.age >= 55 && c.age <= 75 && out.length) score += 5; score = Math.min(100, score);
+    var overlap = { ret: 1, age: 1 }, base = out.filter(function(x){ return !overlap[x.type]; });
+    r.score = score; r.tier = score >= R.hot ? 'A' : (score >= R.warm ? 'B' : (score > 0 ? 'C' : '-'));
+    r.assets = base.length ? bfSum(base, function(x){ return x.assets; }) : Math.max.apply(null, out.map(function(x){ return x.assets; }).concat([0]));
+    return r;
+  };
+})();
+function bfCusCount(t) { return BF.clients.filter(function(c){ return c.score.signals.some(function(s){ return s.type === t.k; }); }).length; }
+function bfCusCard() {
+  var rows = BF_CUSTOM.map(function(t) {
+    var sg = BF.opps.filter(function(o){ return BF.byId[o.client].score.signals.some(function(s){ return s.type === t.k; }); }), iss = sg.filter(function(o){ return o.status === 'issued'; }).length;
+    return '<div class="bfr-trig' + (t.on ? '' : ' off') + '"><div class="bfr-th"><label class="bfd-opt" style="display:flex;gap:9px;align-items:center"><input type="checkbox"' + (t.on ? ' checked' : '') + ' onchange="bfCusToggle(\'' + t.k + '\')"><b style="font-size:14px">' + bfEsc(t.n) + '</b></label><span class="bfx-st new">Custom</span><span class="bfr-st">' + bfCusCount(t) + ' households now &middot; ' + (sg.length ? Math.round(iss / sg.length * 100) : 0) + '% issued</span></div>' +
+      (t.d ? '<div style="font-size:12.5px;color:var(--g500);margin:4px 0 6px">' + bfEsc(t.d) + '</div>' : '') +
+      '<div style="font-size:12.5px;color:var(--g600);margin:4px 0 10px">Flags a household when: ' + bfEsc(bfCusDesc(t)) + '. Worth <b>' + t.pts + '</b> points, with ' + t.pct + '% of investable assets counted in play.</div>' +
+      '<div><button class="bfx-btn" onclick="bfCusAsk(\'' + t.k + '\')">Edit</button> <button class="bfx-btn" onclick="bfCusRemoveAsk(\'' + t.k + '\')">Delete</button></div></div>';
+  }).join('');
+  return '<div class="bfx-card" id="bf-custom-trig"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0 0 4px">Custom Triggers</h3><div style="font-size:12.5px;color:var(--g500)">Build your own trigger from household data such as age, assets, cash, state, or CD maturity. A custom trigger scores households and creates Identified opportunities, the same as the pilot triggers.</div></div><button class="bfx-btn pri" onclick="bfCusAsk(\'\')">Create custom trigger</button></div>' + (rows ? '<div style="margin-top:12px">' + rows + '</div>' : '<div class="bfx-note" style="margin-top:12px">No custom triggers yet. Create one to flag households the pilot triggers miss.</div>') + '</div>';
+}
+var _bfCus = null;
+function bfCusAsk(k) {
+  var t = k ? BF_CUSTOM.filter(function(x){ return x.k === k; })[0] : null;
+  _bfCus = t ? { k: t.k, n: t.n, d: t.d || '', match: t.match, pts: t.pts, pct: t.pct, conds: t.conds.map(function(c){ return { f: c.f, o: c.o, v: c.v }; }) } : { k: '', n: '', d: '', match: 'all', pts: 20, pct: 15, conds: [{ f: 'age', o: '>=', v: '' }] };
+  bfCusDraw();
+}
+function bfCusSync() {
+  var S = _bfCus; if (!S || !bfEl('bf-cu-n')) return;
+  S.n = bfV('bf-cu-n'); S.d = bfV('bf-cu-d'); S.match = bfV('bf-cu-m') || 'all'; S.pts = bfV('bf-cu-p'); S.pct = bfV('bf-cu-a');
+  S.conds.forEach(function(c, i){ if (bfEl('bf-cu-f' + i)) { c.f = bfV('bf-cu-f' + i); c.o = bfV('bf-cu-o' + i); c.v = bfV('bf-cu-v' + i); } });
+}
+function bfCusDraw() {
+  var S = _bfCus;
+  var rows = S.conds.map(function(c, i) {
+    var f = bfCusField(c.f) || BF_CUS_FIELDS[0];
+    var val = f.t === 'sel' ? bfSelect('bf-cu-v' + i, bfCusOpts(f), c.v || bfCusOpts(f)[0]) : bfInput('bf-cu-v' + i, c.v, 'number', 'Enter a number');
+    return '<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px"><div>' + bfSelect('bf-cu-f' + i, BF_CUS_FIELDS.map(function(x){ return [x.k, x.n]; }), f.k).replace('<select ', '<select onchange="bfCusFieldPick(' + i + ')" ') + '</div><div>' + bfSelect('bf-cu-o' + i, BF_CUS_OPS[f.t], c.o) + '</div><div>' + val + '</div><div>' + (S.conds.length > 1 ? '<button class="bfx-btn" aria-label="Remove condition" onclick="bfCusDel(' + i + ')">Remove</button>' : '') + '</div></div>';
+  }).join('');
+  var match = BF_CUSTOM.length >= 0 ? bfCusPreview(S) : '';
+  var body = '<div style="max-height:62vh;overflow-y:auto;padding-right:6px">' + bfField('Trigger name', bfInput('bf-cu-n', S.n, 'text', 'For example: Large cash, near retirement')) + bfField('Description (optional)', bfInput('bf-cu-d', S.d, 'text', 'What this trigger looks for')) +
+    '<div style="font-size:12px;font-weight:700;color:var(--g600);margin-bottom:6px">Flag a household when ' + bfSelect('bf-cu-m', [['all', 'all of these are true'], ['any', 'any of these is true']], S.match).replace('<select ', '<select style="display:inline-block;width:auto;margin:0 4px" onchange="bfCusFieldPick(-1)" ') + '</div>' + rows +
+    (S.conds.length < 4 ? '<button class="bfx-btn" style="margin-bottom:12px" onclick="bfCusAdd()">Add a condition</button>' : '') +
+    '<div class="bfe-two">' + bfField('Points (1 to 60)', bfInput('bf-cu-p', S.pts, 'number', '20')) + bfField('Share of investable assets counted in play (%)', bfInput('bf-cu-a', S.pct, 'number', '15')) + '</div>' + match + '</div>';
+  bfModal(S.k ? 'Edit custom trigger' : 'Create custom trigger', body, 'Save trigger', 'bfCusSave()');
+  var bx = bfEl('bf-modal'); if (bx && bx.firstChild && bx.firstChild.style) bx.firstChild.style.maxWidth = '640px';
+}
+function bfCusPreview(S) {
+  var t = { k: '__p', n: S.n || 'This trigger', match: S.match, conds: S.conds.filter(function(c){ return String(c.v).trim() !== ''; }) };
+  if (!t.conds.length) return '<div class="bfx-note">Fill in a value to see how many households match.</div>';
+  var n = BF.clients.filter(function(c){ return !!bfCusMatch(t, c, bfClientPolicies(c.id)); }).length;
+  return '<div class="bfx-note" style="margin-top:4px">About <b>' + n + '</b> household' + (n === 1 ? '' : 's') + ' match right now.</div>';
+}
+function bfCusFieldPick(i) {
+  bfCusSync(); var S = _bfCus;
+  if (i >= 0) { var f = bfCusField(S.conds[i].f); S.conds[i].o = BF_CUS_OPS[f.t][0][0]; S.conds[i].v = f.t === 'sel' ? bfCusOpts(f)[0] : ''; }
+  bfCusDraw();
+}
+function bfCusAdd() { bfCusSync(); if (_bfCus.conds.length < 4) _bfCus.conds.push({ f: 'cash', o: '>=', v: '' }); bfCusDraw(); }
+function bfCusDel(i) { bfCusSync(); if (_bfCus.conds.length > 1) _bfCus.conds.splice(i, 1); bfCusDraw(); }
+function bfCusSave() {
+  bfCusSync(); var S = _bfCus, name = String(S.n).trim(), pts = parseFloat(S.pts), pct = parseFloat(S.pct);
+  if (!name) { showToast('Give the trigger a name'); return; }
+  var dup = BF_TRIG.map(function(x){ return { k: x.k, n: x.n }; }).concat(BF_CUSTOM.map(function(x){ return { k: x.k, n: x.n }; })).some(function(x){ return x.n.toLowerCase() === name.toLowerCase() && x.k !== S.k; });
+  if (dup) { showToast('A trigger with that name already exists'); return; }
+  if (S.conds.some(function(c){ var f = bfCusField(c.f); return String(c.v).trim() === '' || (f.t === 'num' && isNaN(parseFloat(c.v))); })) { showToast('Fill in a value for every condition'); return; }
+  if (!(pts >= 1 && pts <= 60)) { showToast('Points must be between 1 and 60'); return; }
+  if (!(pct >= 0 && pct <= 100)) { showToast('Share of assets must be between 0 and 100'); return; }
+  var rec = BF_CUSTOM.filter(function(x){ return x.k === S.k; })[0], isNew = !rec;
+  if (isNew) { rec = { k: 'x' + (BF_CUSTOM.reduce(function(m, x){ return Math.max(m, parseInt(x.k.slice(1), 10) || 0); }, 0) + 1), on: true }; BF_CUSTOM.push(rec); }
+  rec.n = name; rec.d = String(S.d).trim(); rec.match = S.match; rec.pts = Math.round(pts); rec.pct = Math.round(pct); rec.conds = S.conds.map(function(c){ return { f: c.f, o: c.o, v: String(c.v).trim() }; });
+  BF_SIGNAL_DEFS[rec.k] = { label: name, short: name, cls: 'cus' };
+  bfModalClose(); var added = bfRecomputeAll();
+  bfAudit('Rule change', null, 'Custom trigger "' + name + '" ' + (isNew ? 'created' : 'updated') + '. Flags a household when ' + bfCusDesc(rec) + '.');
+  showToast('Saved. ' + bfCusCount(rec) + ' households match' + (added ? ', ' + added + ' new opportunit' + (added === 1 ? 'y' : 'ies') + ' found' : '')); bfRender();
+}
+function bfCusToggle(k) {
+  var t = BF_CUSTOM.filter(function(x){ return x.k === k; })[0]; if (!t) return; t.on = !t.on; var added = bfRecomputeAll();
+  bfAudit('Rule change', null, 'Custom trigger "' + t.n + '" switched ' + (t.on ? 'on' : 'off') + '.'); showToast(t.n + (t.on ? ' switched on' : ' switched off') + (added ? '. ' + added + ' new opportunit' + (added === 1 ? 'y' : 'ies') + ' found' : '')); bfRender();
+}
+function bfCusRemoveAsk(k) {
+  var t = BF_CUSTOM.filter(function(x){ return x.k === k; })[0]; if (!t) return;
+  bfModal('Delete custom trigger', '<div style="font-size:13px;line-height:1.6">Delete <b>' + bfEsc(t.n) + '</b>? Households flagged only by this trigger stop being flagged. Opportunities already created stay in the pipeline. This cannot be undone.</div>', 'Delete trigger', "bfCusRemoveDo('" + k + "')");
+}
+function bfCusRemoveDo(k) {
+  var t = BF_CUSTOM.filter(function(x){ return x.k === k; })[0]; if (!t) return; BF_CUSTOM.splice(BF_CUSTOM.indexOf(t), 1);
+  bfModalClose(); bfRecomputeAll(); bfAudit('Rule change', null, 'Custom trigger "' + t.n + '" deleted.'); showToast('Trigger deleted'); bfRender();
+}
+(function() {
+  var rt = bfRulesTab;
+  bfRulesTab = function(tab) {
+    var h = rt(tab); if (tab && tab !== 'triggers') return h;
+    return h.replace('<div class="bfx-card"><h3>Hot, Warm and Watch</h3>', bfCusCard() + '<div class="bfx-card"><h3>Hot, Warm and Watch</h3>');
+  };
+  var ro = bfReadOnly;
+  bfReadOnly = function(html) { return ro(html).replace(/<button[^>]*onclick="bfCus(Ask|RemoveAsk)[^>]*>[\s\S]*?<\/button>/g, '').replace(/ onchange="bfCusToggle\([^"]*"/g, ''); };
+  var rr = bfRulesReset;
+  bfRulesReset = function() { BF_CUSTOM.length = 0; rr(); };
+  var chips = function(key) { return BF_CUSTOM.length ? bfFilterChips(key, BF_CUSTOM.map(function(t){ return [t.k, bfEsc(t.n)]; }), _bfv.f[key]) : ''; };
+  var op = bfOppsPage;
+  bfOppsPage = function() { var h = op(); return BF_CUSTOM.length ? h.replace('Rate Review</button>', 'Rate Review</button>' + chips('oSig')) : h; };
+  var ib = BF_PAGES['agent:inbox'];
+  BF_PAGES['agent:inbox'] = function() { var h = ib(); return BF_CUSTOM.length ? h.replace('Rate Review</button>', 'Rate Review</button>' + chips('iSig')) : h; };
+  if (typeof document !== 'undefined' && document.head && document.createElement) {
+    var st = document.createElement('style'); st.textContent = '.bfx-chip.cus{background:rgba(124,92,196,.12);border-color:rgba(124,92,196,.32);color:#5a3fa0}'; document.head.appendChild(st);
+  }
+})();
+
 try { localStorage.removeItem('bf_bg'); } catch (e) {}
 try { setTimeout(function(){ document.body.classList.remove('bf-booting'); }, 2500); } catch (e) {}
 /* ── keep the same view after a refresh (per browser tab) ── */
